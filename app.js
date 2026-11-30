@@ -369,6 +369,7 @@ Object.assign(T.en, { aprMine:'My annual appraisal', aprDeadline:'Deadline', apr
   aprMissGoal:'Write at least one goal for next year', aprMissAch:'For an expected rating of 4 or 5, write at least one distinguishing achievement',
   aprMissAppeal:'Choose the item(s) you disagree with', aprMissReason:'Item {i} — write the reason (at least 3 letters)',
   aprRepAction:'Item {i} — keep or change the score', aprRepText:'Item {i} — write your reply', aprRepScore:'Item {i} — choose the new score', aprRepSame:'Item {i} — the new score is the same as before' });
+Object.assign(T.en, { aprTrial:'Trial', aprTrialNote:'Trial round — for testing only. Its results never count.', aprOcTrialEnd:'the trial round was ended' });
 Object.assign(T.ar, { aprMine:'تقييمي السنوي', aprDeadline:'آخر موعد', aprSelfHint:'قيّم نفسك في كل بند، ثم أرسله لمديرك.', aprFill:'املأ الجزء الخاص بي',
   aprRespondHint:'أكمل مديرك تقييمك. خلال يومين أكّد أنك اطّلعت عليه أو تظلّم من البنود التي لا توافق عليها — وإن لم ترد يُعتبر أنك اطّلعت.',
   aprSeeAnswer:'عرض درجات مديري', aprView:'عرض', aprTeam:'تقييمات الفريق', aprTeamHint:'قيّم ما أرسله فريقك، ورُدّ على التظلّم مرة واحدة.',
@@ -396,6 +397,7 @@ Object.assign(T.ar, { aprMine:'تقييمي السنوي', aprDeadline:'آخر �
   aprMissGoal:'اكتب هدفاً واحداً على الأقل للعام القادم', aprMissAch:'للتقدير المتوقع 4 أو 5 اكتب إنجازاً مميزاً واحداً على الأقل',
   aprMissAppeal:'اختر البنود التي لا توافق عليها', aprMissReason:'البند {i} — اكتب السبب (3 أحرف على الأقل)',
   aprRepAction:'البند {i} — أبقِ الدرجة أو غيّرها', aprRepText:'البند {i} — اكتب ردّك', aprRepScore:'البند {i} — اختر الدرجة الجديدة', aprRepSame:'البند {i} — الدرجة الجديدة هي نفس السابقة' });
+Object.assign(T.ar, { aprTrial:'تجربة', aprTrialNote:'جولة تجريبية — للاختبار فقط. نتائجها لا تُحتسب.', aprOcTrialEnd:'انتهت الجولة التجريبية' });
 Object.assign(T.en, { dayEnded:'Day ended at {t}', dayTotal:'Worked today: {h}', cameBack:'I came back — check in again',
   cameBackNote:'Your check-out stays recorded. The time you were away is not counted, and HR can see it.',
   undoOut:'↩ Undo check-out (until {t})', undoneOut:'Check-out undone — you are checked in again ✓', undoLate:'More than 5 minutes have passed — check in again instead',
@@ -434,7 +436,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v108';
+const PKM_BUILD = 'pk-mobile-v109';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
