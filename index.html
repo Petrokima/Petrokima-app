@@ -142,6 +142,7 @@ main{padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px))}
     <!-- REQUESTS -->
     <div class="view" id="v-req">
       <div id="react-req-stats"></div>   <!-- the figures and "My requests" are React: react/src/phone/requests -->
+      <div id="react-apr-mine"></div>   <!-- 🎯 my annual appraisal (file 154): react/src/phone/appraisal -->
       <div style="display:grid;gap:10px;margin-bottom:14px">
         <button class="btn" data-act="req-leave">🌴 <span data-t="reqLeave"></span></button>
         <button class="btn" data-act="req-perm">✋ <span data-t="reqPerm"></span></button>
@@ -167,6 +168,7 @@ main{padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px))}
       <div id="react-treq-card"></div>
       <div id="react-bc-team"></div>
       <div id="react-mv-team"></div>
+      <div id="react-apr-team"></div>   <!-- 🎯 appraisals I rate (file 154) -->
       <div id="react-tmis-card"></div>
       <div id="react-mreq-card"></div>   <!-- React: react/src/phone/voice -->
       <div id="react-tproj-card"></div>
@@ -190,8 +192,8 @@ main{padding:16px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 <div id="react-toast" style="display:contents"></div>   <!-- the message strip (#toast) is React: react/src/phone/shell -->
 <div id="boot" class="loading"><div class="spin"></div></div>
 
-<script src="app.js?v=pk-mobile-v106"></script>
+<script src="app.js?v=pk-mobile-v107"></script>
 <!-- the screens moved to React (react/src/phone, built into react.js) — always right after app.js -->
-<script src="react.js?v=pk-mobile-v106"></script>
+<script src="react.js?v=pk-mobile-v107"></script>
 </body>
 </html>

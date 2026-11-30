@@ -341,6 +341,61 @@ Object.assign(T.ar, { coTitle:'🚪 طلبات انصراف أُرسلت للم�
   lwAskBody:'أثناء تسجيل حضورك، يتحقق التطبيق من وقت لآخر أنك ما زلت في مكتبك، حتى تعرف الموارد البشرية إذا غادرت دون تسجيل الانصراف.\n\nفي الشاشة التالية اختر: الأذونات ← الموقع ← «السماح طوال الوقت».' });
 Object.assign(T.en, { appLoadFailed:'The app did not load completely. Close it and open it again. If this keeps happening, contact HR.' });
 Object.assign(T.ar, { appLoadFailed:'لم يكتمل تحميل التطبيق. أغلقه وافتحه مرة أخرى، وإذا تكرر ذلك تواصل مع الموارد البشرية.' });
+// 🎯 Annual appraisal (file 154, 30 Nov 2026): react/src/phone/appraisal
+Object.assign(T.en, { aprMine:'My annual appraisal', aprDeadline:'Deadline', aprSelfHint:'Score yourself on every item, then send it to your manager.', aprFill:'Fill my part',
+  aprRespondHint:'Your manager has completed your appraisal. Within 2 days, confirm you have seen it or appeal the items you disagree with — with no answer it counts as seen.',
+  aprSeeAnswer:'See my manager\'s scores', aprView:'View', aprTeam:'Team appraisals', aprTeamHint:'Rate the appraisals your team sent, and answer an appeal once.',
+  aprLate:'Overdue', aprRate:'Rate', aprAnswer:'Answer the appeal', aprNothing:'Nothing waiting for you.',
+  aprRateHint:'Give your score on every item — only your scores count.', aprReplyHint:'Answer each appealed item once: keep the score or change it, with a reply.',
+  aprViewHint:'As it was sent.', aprSelfMissed:'The employee did not send his part in time — rate it without it.',
+  aprYourScore:'Your score', aprHis:'Employee', aprYours:'You', aprManager:'Manager', aprComment:'Comment (optional)',
+  aprCareer:'Career outlook', aprCareerPh:'Explain your choice', aprStrengths:'Strengths (at least 2)', aprWeak:'Points to improve (at least 2)',
+  aprFinal:'Final comment (optional)', aprMgrFinal:'Manager\'s final comment', aprNextGoals:'Goals for next year', aprAch:'Distinguishing achievements',
+  aprExpected:'Overall rating you expect', aprSave:'Save draft', aprSend:'Send', aprYesSend:'Yes, send it',
+  aprSureSend:'Once sent you cannot change your part. Press "Yes, send it" to confirm.', aprSureRate:'Once sent the employee sees your scores. Press "Yes, send it" to confirm.',
+  aprAck:'I have seen it', aprYesAck:'Yes, I have seen it', aprSureAck:'This closes your appraisal — no appeal after it. Press again to confirm.',
+  aprAppeal:'Appeal', aprAppealHint:'Tick the items you disagree with and write the reason for each. You can appeal only once.',
+  aprDisagree:'I disagree with this score', aprWhy:'Why? (at least 3 letters)', aprSendAppeal:'Send appeal ({n} items)', aprYesAppeal:'Yes, send the appeal',
+  aprSureAppeal:'You can appeal only once. Press again to confirm.', aprAppealed:'Appealed', aprKeep:'Keep {n}', aprChangeTo:'Change to', aprReplyPh:'Your reply (required)',
+  aprSendReply:'Send my answer', aprYesReply:'Yes, send my answer', aprSureReply:'You answer an appeal only once. Press again to confirm.',
+  aprKept:'kept at {n}', aprChanged:'changed from {a} to {b}', aprNoReply:'not answered in time — the score stays',
+  aprStSelf:'Waiting for your part', aprStMgr:'With your manager', aprStRespond:'Waiting for your answer', aprStAppeal:'Appeal with your manager', aprStClosed:'Closed',
+  aprStmSelf:'Employee filling his part', aprStmRate:'Waiting for your rating', aprStmResp:'With the employee (2 days)', aprStmAppeal:'Appeal — your answer',
+  aprOcAck:'seen', aprOcDeemed:'treated as seen', aprOcAppeal:'appeal answered', aprOcNoReply:'appeal not answered in time',
+  aprMsgSaved:'Saved', aprMsgSent:'Sent to your manager ✓', aprMsgRated:'Sent to the employee ✓', aprMsgAck:'Thank you — your appraisal is closed',
+  aprMsgAppeal:'Appeal sent to your manager ✓', aprMsgAnswered:'Answer sent — the appraisal is closed ✓',
+  aprMissScores:'Give a score to every item ({n} still empty)', aprMissCareer:'Choose your career outlook', aprMissCareerC:'Explain your career outlook in the comment',
+  aprMissStr:'Write at least 2 strengths', aprMissWeak:'Write at least 2 points to improve', aprMissExp:'Choose the overall rating you expect',
+  aprMissGoal:'Write at least one goal for next year', aprMissAch:'For an expected rating of 4 or 5, write at least one distinguishing achievement',
+  aprMissAppeal:'Choose the item(s) you disagree with', aprMissReason:'Item {i} — write the reason (at least 3 letters)',
+  aprRepAction:'Item {i} — keep or change the score', aprRepText:'Item {i} — write your reply', aprRepScore:'Item {i} — choose the new score', aprRepSame:'Item {i} — the new score is the same as before' });
+Object.assign(T.ar, { aprMine:'تقييمي السنوي', aprDeadline:'آخر موعد', aprSelfHint:'قيّم نفسك في كل بند، ثم أرسله لمديرك.', aprFill:'املأ الجزء الخاص بي',
+  aprRespondHint:'أكمل مديرك تقييمك. خلال يومين أكّد أنك اطّلعت عليه أو تظلّم من البنود التي لا توافق عليها — وإن لم ترد يُعتبر أنك اطّلعت.',
+  aprSeeAnswer:'عرض درجات مديري', aprView:'عرض', aprTeam:'تقييمات الفريق', aprTeamHint:'قيّم ما أرسله فريقك، ورُدّ على التظلّم مرة واحدة.',
+  aprLate:'متأخر', aprRate:'التقييم', aprAnswer:'الرد على التظلّم', aprNothing:'لا يوجد ما ينتظرك.',
+  aprRateHint:'ضع درجتك في كل بند — درجاتك وحدها تُحتسب.', aprReplyHint:'رُدّ على كل بند متظلَّم منه مرة واحدة: أبقِ الدرجة أو غيّرها، مع ردّ.',
+  aprViewHint:'كما أُرسل.', aprSelfMissed:'لم يُرسل الموظف الجزء الخاص به في الموعد — قيّمه بدونه.',
+  aprYourScore:'درجتك', aprHis:'الموظف', aprYours:'أنت', aprManager:'المدير', aprComment:'تعليق (اختياري)',
+  aprCareer:'التطلّع الوظيفي', aprCareerPh:'اشرح اختيارك', aprStrengths:'نقاط القوة (اثنتان على الأقل)', aprWeak:'نقاط للتحسين (اثنتان على الأقل)',
+  aprFinal:'تعليق ختامي (اختياري)', aprMgrFinal:'التعليق الختامي للمدير', aprNextGoals:'أهداف العام القادم', aprAch:'إنجازات مميزة',
+  aprExpected:'التقدير العام المتوقع', aprSave:'حفظ مسودة', aprSend:'إرسال', aprYesSend:'نعم، أرسله',
+  aprSureSend:'بعد الإرسال لا يمكنك تعديل الجزء الخاص بك. اضغط "نعم، أرسله" للتأكيد.', aprSureRate:'بعد الإرسال يرى الموظف درجاتك. اضغط "نعم، أرسله" للتأكيد.',
+  aprAck:'اطّلعت عليه', aprYesAck:'نعم، اطّلعت عليه', aprSureAck:'هذا يُغلق تقييمك — ولا تظلّم بعده. اضغط مرة أخرى للتأكيد.',
+  aprAppeal:'تظلّم', aprAppealHint:'اختر البنود التي لا توافق عليها واكتب السبب لكل بند. التظلّم مرة واحدة فقط.',
+  aprDisagree:'لا أوافق على هذه الدرجة', aprWhy:'لماذا؟ (3 أحرف على الأقل)', aprSendAppeal:'إرسال التظلّم ({n} بنود)', aprYesAppeal:'نعم، أرسل التظلّم',
+  aprSureAppeal:'التظلّم مرة واحدة فقط. اضغط مرة أخرى للتأكيد.', aprAppealed:'متظلَّم منه', aprKeep:'إبقاء {n}', aprChangeTo:'تغيير إلى', aprReplyPh:'ردّك (مطلوب)',
+  aprSendReply:'إرسال ردّي', aprYesReply:'نعم، أرسل ردّي', aprSureReply:'الرد على التظلّم مرة واحدة فقط. اضغط مرة أخرى للتأكيد.',
+  aprKept:'بقيت {n}', aprChanged:'تغيّرت من {a} إلى {b}', aprNoReply:'لم يُرد في الموعد — تبقى الدرجة',
+  aprStSelf:'في انتظار الجزء الخاص بك', aprStMgr:'لدى مديرك', aprStRespond:'في انتظار ردّك', aprStAppeal:'تظلّم لدى مديرك', aprStClosed:'مغلق',
+  aprStmSelf:'الموظف يملأ الجزء الخاص به', aprStmRate:'في انتظار تقييمك', aprStmResp:'لدى الموظف (يومان)', aprStmAppeal:'تظلّم — في انتظار ردّك',
+  aprOcAck:'تم الاطلاع', aprOcDeemed:'اعتُبر مُطّلعاً', aprOcAppeal:'تم الرد على التظلّم', aprOcNoReply:'لم يُرد على التظلّم في الموعد',
+  aprMsgSaved:'تم الحفظ', aprMsgSent:'أُرسل لمديرك ✓', aprMsgRated:'أُرسل للموظف ✓', aprMsgAck:'شكراً — تم إغلاق تقييمك',
+  aprMsgAppeal:'أُرسل التظلّم لمديرك ✓', aprMsgAnswered:'أُرسل الرد — تم إغلاق التقييم ✓',
+  aprMissScores:'ضع درجة لكل بند (باقي {n})', aprMissCareer:'اختر التطلّع الوظيفي', aprMissCareerC:'اشرح التطلّع الوظيفي في التعليق',
+  aprMissStr:'اكتب نقطتي قوة على الأقل', aprMissWeak:'اكتب نقطتين للتحسين على الأقل', aprMissExp:'اختر التقدير العام المتوقع',
+  aprMissGoal:'اكتب هدفاً واحداً على الأقل للعام القادم', aprMissAch:'للتقدير المتوقع 4 أو 5 اكتب إنجازاً مميزاً واحداً على الأقل',
+  aprMissAppeal:'اختر البنود التي لا توافق عليها', aprMissReason:'البند {i} — اكتب السبب (3 أحرف على الأقل)',
+  aprRepAction:'البند {i} — أبقِ الدرجة أو غيّرها', aprRepText:'البند {i} — اكتب ردّك', aprRepScore:'البند {i} — اختر الدرجة الجديدة', aprRepSame:'البند {i} — الدرجة الجديدة هي نفس السابقة' });
 Object.assign(T.en, { dayEnded:'Day ended at {t}', dayTotal:'Worked today: {h}', cameBack:'I came back — check in again',
   cameBackNote:'Your check-out stays recorded. The time you were away is not counted, and HR can see it.',
   undoOut:'↩ Undo check-out (until {t})', undoneOut:'Check-out undone — you are checked in again ✓', undoLate:'More than 5 minutes have passed — check in again instead',
@@ -379,7 +434,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v106';
+const PKM_BUILD = 'pk-mobile-v107';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
