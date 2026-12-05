@@ -100,6 +100,30 @@ public class LocationGuardPlugin extends Plugin {
         r.put("boot", boots);
         call.resolve(r);
     }
+
+    // 161 (5 Dec 2026, Google Play only): a FINGERPRINT of this phone — SHA-256 of "petrokima-hr|" + Android's own id for our app
+    // (Settings.Secure.ANDROID_ID). Since Android 8 that id is the same for every app signed with our key on this phone and this user,
+    // and it survives uninstalling and reinstalling the app (it changes only after a factory reset). The download APK and the Google
+    // Play version are signed with the same key, so both give the same fingerprint. The id itself never leaves the phone.
+    // "store" says which version this is (the Google Play one or the download APK).
+    @PluginMethod
+    public void phoneId(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            String id = android.provider.Settings.Secure.getString(getContext().getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+            if (id != null && id.length() >= 8 && !"9774d56d682e549c".equals(id)) {          // that one value was shared by many old phones
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                byte[] h = md.digest(("petrokima-hr|" + id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                StringBuilder sb = new StringBuilder();
+                for (byte b : h) sb.append(String.format("%02x", b));
+                r.put("hw", sb.toString());
+            }
+        } catch (Exception e) {
+            r.put("error", String.valueOf(e.getMessage()));
+        }
+        r.put("store", ${STORE ? 'true' : 'false'});
+        call.resolve(r);
+    }
 }
 `);
 const mainJava = path.join(javaDir, 'MainActivity.java');

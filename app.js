@@ -101,8 +101,10 @@ const T = {
   code:'Employee code',job:'Job',dept:'Department',unit:'Unit',manager:'Direct manager',hired:'Employment date',mobile:'Mobile',email:'Email',entity:'Company',nidL:'National ID',
   changePass:'Change password',passChanged:'Password changed ✓',install:'Install the app',installAndroid:'Add Petrokima to your home screen for one-tap access.',installBtn:'Install',
   installIos:'On iPhone: tap the Share button, then “Add to Home Screen”.',
-  androidUseApp:'On Android phones, Petrokima works only in the Petrokima app — not in the internet browser.\n\nDownload and install the app, then sign in there with your employee code and password.',
-  androidGetApp:'Download the Petrokima app',configMissing:'The app is not configured yet. The administrator must add the Supabase key.',
+  androidUseApp:'On Android phones, Petrokima works only in the Petrokima app — not in the internet browser.\n\nInstall the app from Google Play, then sign in there with your employee code and password.',
+  playRequired:'Please use the Petrokima app from Google Play.\n\nOpen Google Play, search for "Petrokima" and tap Update — do NOT uninstall this app first: your phone stays registered to you.\n\nIf Google Play shows Open instead of Update, uninstall this app, install Petrokima from Google Play and sign in again — this same phone is recognised automatically.',
+  phoneRelinked:'This phone was recognised — the app is registered to you again.',
+  androidGetApp:'Get the Petrokima app on Google Play',configMissing:'The app is not configured yet. The administrator must add the Supabase key.',
   st:{Pending:'Pending',Approved:'Approved',Rejected:'Rejected',Cancelled:'Cancelled','In progress':'In progress',Completed:'Completed','Waiting for manager':'Waiting for your manager','Waiting for HR':'Manager approved — waiting for HR'},
   lt:{Annual:'Annual',Casual:'Casual',Sick:'Sick',Unpaid:'Unpaid','Other paid':'Other paid'},
   pt:{'Late arrival':'Late arrival','Early leave':'Early leave'},
@@ -124,9 +126,9 @@ const T = {
   spNote:'Note (optional, e.g. main gate)',spGetting:'Getting an accurate location…',spSaved:'Location of {site} saved (±{acc} m). HR has been told.',
   spAccuracy:'Your location is only accurate to ±{n} m (needed: {max} m or better). Go outside, wait a few seconds and try again.',
   spNotAllowed:'HR has not given you the right to set site locations.',
-  appRequired:'Please check in with the Petrokima app, not the internet browser. Download it from download.petrokima-hr.com',
+  appRequired:'Please check in with the Petrokima app, not the internet browser. Install it from Google Play (search "Petrokima").',
   appRequiredIos:'Please check in with the Petrokima iPhone app, not the internet browser. HR will send you the App Store link.',
-  updateRequired:'Your Petrokima app is out of date. Install the new version (download.petrokima-hr.com), then check in again.',
+  updateRequired:'Your Petrokima app is out of date. Open Google Play, search "Petrokima" and tap Update, then check in again.',
   updateRequiredStore:'Your Petrokima app is out of date. Update it from your phone\'s app store (Google Play or the App Store), then check in again.',
   badDevice:'This phone could not be identified. Close the app and open it again.',
   phoneReg:'Registered phone',thisPhone:'This phone is registered to you',back:'Back',
@@ -209,8 +211,10 @@ const T = {
   code:'كود الموظف',job:'الوظيفة',dept:'الإدارة',unit:'الوحدة',manager:'المدير المباشر',hired:'تاريخ التعيين',mobile:'الموبايل',email:'البريد الإلكتروني',entity:'الشركة',nidL:'الرقم القومي',
   changePass:'تغيير كلمة المرور',passChanged:'تم تغيير كلمة المرور ✓',install:'تثبيت التطبيق',installAndroid:'أضف تطبيق بتروكيما إلى الشاشة الرئيسية لفتحه بضغطة واحدة.',installBtn:'تثبيت',
   installIos:'على الآيفون: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».',
-  androidUseApp:'على هواتف أندرويد يعمل نظام بتروكيما من خلال تطبيق بتروكيما فقط — وليس من متصفح الإنترنت.\n\nحمّل التطبيق وثبّته، ثم سجّل الدخول فيه بكود الموظف وكلمة المرور.',
-  androidGetApp:'تحميل تطبيق بتروكيما',configMissing:'التطبيق غير مُعدّ بعد. يجب على المسؤول إضافة مفتاح Supabase.',
+  androidUseApp:'على هواتف أندرويد يعمل نظام بتروكيما من خلال تطبيق بتروكيما فقط — وليس من متصفح الإنترنت.\n\nثبّت التطبيق من Google Play، ثم سجّل الدخول فيه بكود الموظف وكلمة المرور.',
+  playRequired:'من فضلك استخدم تطبيق بتروكيما من Google Play.\n\nافتح Google Play وابحث عن "Petrokima" واضغط تحديث — لا تحذف هذا التطبيق أولاً: يبقى هاتفك مسجلاً باسمك.\n\nإذا ظهر في Google Play زر فتح بدلاً من تحديث، احذف هذا التطبيق وثبّت بتروكيما من Google Play وسجّل الدخول مرة أخرى — سيتعرّف النظام على هاتفك نفسه تلقائياً.',
+  phoneRelinked:'تم التعرف على هذا الهاتف — التطبيق مسجّل باسمك مرة أخرى.',
+  androidGetApp:'تحميل تطبيق بتروكيما من Google Play',configMissing:'التطبيق غير مُعدّ بعد. يجب على المسؤول إضافة مفتاح Supabase.',
   st:{Pending:'قيد المراجعة',Approved:'مقبول',Rejected:'مرفوض',Cancelled:'ملغي','In progress':'جارٍ التنفيذ',Completed:'تم','Waiting for manager':'في انتظار مديرك المباشر','Waiting for HR':'وافق المدير — في انتظار الموارد البشرية'},
   lt:{Annual:'سنوية',Casual:'عارضة',Sick:'مرضية',Unpaid:'بدون أجر','Other paid':'أخرى مدفوعة'},
   pt:{'Late arrival':'تأخير صباحي','Early leave':'انصراف مبكر'},
@@ -232,9 +236,9 @@ const T = {
   spNote:'ملاحظة (اختيارية، مثل: البوابة الرئيسية)',spGetting:'جارٍ تحديد موقع دقيق…',spSaved:'تم حفظ موقع {site} (±{acc} م). تم إبلاغ الموارد البشرية.',
   spAccuracy:'دقة موقعك ±{n} م فقط (المطلوب {max} م أو أفضل). اخرج إلى مكان مفتوح وانتظر ثواني ثم حاول مرة أخرى.',
   spNotAllowed:'لم تمنحك الموارد البشرية صلاحية تحديد مواقع المشروعات.',
-  appRequired:'من فضلك سجّل الحضور من تطبيق بتروكيما وليس من متصفح الإنترنت. حمّله من download.petrokima-hr.com',
+  appRequired:'من فضلك سجّل الحضور من تطبيق بتروكيما وليس من متصفح الإنترنت. ثبّته من Google Play (ابحث عن "Petrokima").',
   appRequiredIos:'من فضلك سجّل الحضور من تطبيق بتروكيما للآيفون وليس من متصفح الإنترنت. سترسل لك الموارد البشرية رابط التطبيق على App Store.',
-  updateRequired:'إصدار تطبيق بتروكيما لديك قديم. ثبّت الإصدار الجديد (download.petrokima-hr.com) ثم سجّل الحضور مرة أخرى.',
+  updateRequired:'إصدار تطبيق بتروكيما لديك قديم. افتح Google Play وابحث عن "Petrokima" واضغط تحديث، ثم سجّل الحضور مرة أخرى.',
   updateRequiredStore:'إصدار تطبيق بتروكيما لديك قديم. حدّثه من متجر التطبيقات في هاتفك (Google Play أو App Store) ثم سجّل الحضور مرة أخرى.',
   badDevice:'تعذّر التعرّف على هذا الهاتف. أغلق التطبيق وافتحه مرة أخرى.',
   phoneReg:'الهاتف المسجّل',thisPhone:'هذا الهاتف مسجّل باسمك',back:'رجوع',
@@ -436,7 +440,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v110';
+const PKM_BUILD = 'pk-mobile-v111';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
@@ -542,7 +546,7 @@ function restoreDeviceId(){ return pkm().restoreDeviceId(); }
 function deviceLabel(){ return pkm().deviceLabel(); }
 const isIOS = () => pkm().isIOS();
 // an Android phone using a browser (also when Chrome shows the "desktop site", which hides the word Android)
-const ANDROID_APP_PAGE = 'https://download.petrokima-hr.com/';
+const ANDROID_APP_PAGE = 'https://play.google.com/store/apps/details?id=com.petrokima.hr';   // 161 (5 Dec 2026): Google Play, no longer the download page
 const isAndroidWeb = () => pkm().isAndroidWeb();
 // 92: the Android app's "time since switched on" counter + start count (the user cannot change them; the server uses them
 // to find the real time of a check-in sent later). null on iPhone / web / older Android apps.
