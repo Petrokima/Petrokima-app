@@ -139,6 +139,7 @@ const T = {
   queued:'Saved on your phone ✓ — it will be sent automatically as soon as the connection works',sending:'Sending…',
   serverDown:'The server cannot be reached right now. Please try again in a few minutes.',
   signedOutHere:'You were signed out on this phone. Please sign in again.',
+  signedOutClosed:'You were signed out — this sign-in was closed (your login was switched off, or your password was changed on another device). Please sign in again, or contact HR.',
   waiting:'{n} check-in(s) saved on this phone, waiting for internet',waitingOne:'waiting to send',
   sentNow:'{n} saved check-in(s) sent ✓',notRecorded:'A saved check-in could not be recorded — see the details on the home screen',
   failedItem:'Not recorded',discard:'Discard',discardQ:'Discard this saved check-in? HR will need to record it manually.',sendNow:'Send now',
@@ -249,6 +250,7 @@ const T = {
   queued:'تم الحفظ على هاتفك ✓ — سيتم الإرسال تلقائياً فور عودة الاتصال',sending:'جارٍ الإرسال…',
   serverDown:'لا يمكن الوصول إلى الخادم الآن. يرجى المحاولة بعد دقائق.',
   signedOutHere:'تم تسجيل خروجك على هذا الهاتف. يرجى تسجيل الدخول مرة أخرى.',
+  signedOutClosed:'تم تسجيل خروجك — أُغلق تسجيل الدخول هذا (تم إيقاف حسابك أو تغيير كلمة المرور من جهاز آخر). يرجى تسجيل الدخول مرة أخرى أو التواصل مع الموارد البشرية.',
   waiting:'{n} تسجيل محفوظ على هذا الهاتف في انتظار الإنترنت',waitingOne:'في انتظار الإرسال',
   sentNow:'تم إرسال {n} تسجيل محفوظ ✓',notRecorded:'تعذّر تسجيل أحد التسجيلات المحفوظة — راجع التفاصيل في الشاشة الرئيسية',
   failedItem:'لم يُسجَّل',discard:'حذف',discardQ:'حذف هذا التسجيل المحفوظ؟ ستحتاج الموارد البشرية إلى تسجيله يدوياً.',sendNow:'إرسال الآن',
@@ -440,7 +442,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v111';
+const PKM_BUILD = 'pk-mobile-v112';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
@@ -528,7 +530,7 @@ const timedFetch = (input, init) => pkm().timedFetch(input, init);
 // ("permission denied …", HTTP 401) — instead of showing that, the app goes back to the sign-in screen and says why.
 const lostCheck = r => pkm().lostCheck(r);
 let lostOnce = false;
-function sessionLost(){ return pkm().sessionLost(); }   // moved to React on 3 Nov 2026 (react/src/phone/session/session.ts — proven to do the same by session.golden.json); the old names forward to it
+function sessionLost(...a){ return pkm().sessionLost(...a); }   // moved to React on 3 Nov 2026 (react/src/phone/session/session.ts — proven to do the same by session.golden.json); the old names forward to it
 function checkSession(){ return pkm().checkSession(); }
 // the phone's own copy of the data — NO ID, bank or pay figures and no payslips (review fix) — cacheEmp / saveCache / useCache moved to React on 3 Nov 2026 (react/src/phone/data/load.ts — proven to ask the same questions and keep the same data by load.golden.json); the old names forward to it
 const cacheEmp = e => pkm().cacheEmp(e);
@@ -941,6 +943,6 @@ window.addEventListener('load', () => { if (!pkmReady()) { const b = $('react-ms
   try {
     const { data } = await sb.auth.getSession();
     if (data && data.session) await afterLogin(data.session.user);
-    else { try { pkm().stopQuick(); } catch(e){} show('scr-login'); let lost = null; try { lost = sessionStorage.getItem('pk_lost'); sessionStorage.removeItem('pk_lost'); } catch(e){} if (lost) toast(t('signedOutHere'), true); }
+    else { try { pkm().stopQuick(); } catch(e){} show('scr-login'); let lost = null; try { lost = sessionStorage.getItem('pk_lost'); sessionStorage.removeItem('pk_lost'); } catch(e){} if (lost) toast(t(lost === 'closed' ? 'signedOutClosed' : 'signedOutHere'), true); }
   } catch(e){ console.warn('Petrokima start-up:', e && e.message); const c = store.get('pk_cache', null); if (c && useCache(c.uid)) { show('scr-main'); APP.ready=true; renderAll(); } else show('scr-login'); }
 })();
