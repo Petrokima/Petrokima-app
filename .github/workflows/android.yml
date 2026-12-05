@@ -1,4 +1,5 @@
-# Builds the Petrokima Android app on GitHub's computers and publishes it as a download.
+# Builds the Petrokima Android app on GitHub's computers: the Google Play version goes to Play's internal test track; the download APK is
+# compiled and tested only since 5 Dec 2026 (Google Play only) — the download page shows the Google Play button.
 # Runs automatically when files change, or by hand: Actions → "Build Android app" → Run workflow.
 name: Build Android app
 
@@ -267,11 +268,16 @@ jobs:
             *)  echo "::warning::Real-device test could not run (gcloud answered $code) — the release goes on; see this step's log" ;;
           esac
 
+      # 5 Dec 2026 (Mohammed: Google Play only): the page shows only the Google Play button — no download, no version number. The APK file
+      # that is ALREADY on the site stays where it is, unlinked and never replaced: older download apps' own "new version" banner still
+      # opens that address (a missing file would show an error page). New download builds are compiled and tested only, never published.
       - name: Build the download page
         if: matrix.variant == 'download' && github.ref == 'refs/heads/main'
         run: |
           mkdir -p site
-          cp Petrokima.apk site/Petrokima.apk
+          if git fetch -q --depth 1 origin gh-pages 2>/dev/null && git cat-file -e origin/gh-pages:Petrokima.apk 2>/dev/null; then
+            git show origin/gh-pages:Petrokima.apk > site/Petrokima.apk; echo "::notice::Download page: the APK already on the site is kept (unlinked); nothing new published"
+          else echo "::notice::Download page: no earlier APK on the site"; fi
           PAGE=$(ls download-page.html download/download-page.html 2>/dev/null | head -1)
           if [ -z "$PAGE" ]; then echo "::error::download-page.html is missing from the repository"; exit 1; fi
           sed -e "s#__APP_URL__#${APP_URL:-https://petrokima.github.io/hr/}#g" -e "s#__VERSION__#1.0.${{ github.run_number }}#g" "$PAGE" > site/index.html
@@ -289,19 +295,6 @@ jobs:
           publish_dir: ./site
           publish_branch: gh-pages
           force_orphan: true
-
-      - name: Publish the download
-        if: matrix.variant == 'download' && github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65   # v2.6.2 — pinned (review)
-        with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Petrokima Android 1.0.${{ github.run_number }}
-          body: |
-            Petrokima attendance & HR — Android app, version 1.0.${{ github.run_number }}.
-            Download link for employees (always the newest version):
-            https://github.com/${{ github.repository }}/releases/latest/download/Petrokima.apk
-          files: Petrokima.apk
-          make_latest: true
 
       - name: Publish a TEST version (test/… branches only — not on the download page, never offered to staff)
         if: matrix.variant == 'download' && startsWith(github.ref, 'refs/heads/test/')
