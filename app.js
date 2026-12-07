@@ -353,7 +353,7 @@ Object.assign(T.en, { aprMine:'My annual appraisal', aprDeadline:'Deadline', apr
   aprSeeAnswer:'See my manager\'s scores', aprView:'View', aprTeam:'Team appraisals', aprTeamHint:'Rate the appraisals your team sent, and answer an appeal once.',
   aprLate:'Overdue', aprRate:'Rate', aprAnswer:'Answer the appeal', aprNothing:'Nothing waiting for you.',
   aprRateHint:'Give your score on every item — only your scores count.', aprReplyHint:'Answer each appealed item once: keep the score or change it, with a reply.',
-  aprViewHint:'As it was sent.', aprSelfMissed:'The employee did not send his part in time — rate it without it.',
+  aprViewHint:'As it was sent.', aprHintBtn:'What this item means', aprSelfMissed:'The employee did not send his part in time — rate it without it.',
   aprYourScore:'Your score', aprHis:'Employee', aprYours:'You', aprManager:'Manager', aprComment:'Comment (optional)',
   aprCareer:'Career outlook', aprCareerPh:'Explain your choice (optional)', aprStrengths:'Strengths (optional)', aprWeak:'Points to improve (optional)',
   aprFinal:'Final comment (optional)', aprMgrFinal:'Manager\'s final comment', aprNextGoals:'Goals for next year', aprAch:'Distinguishing achievements',
@@ -381,7 +381,7 @@ Object.assign(T.ar, { aprMine:'تقييمي السنوي', aprDeadline:'آخر �
   aprSeeAnswer:'عرض درجات مديري', aprView:'عرض', aprTeam:'تقييمات الفريق', aprTeamHint:'قيّم ما أرسله فريقك، ورُدّ على التظلّم مرة واحدة.',
   aprLate:'متأخر', aprRate:'التقييم', aprAnswer:'الرد على التظلّم', aprNothing:'لا يوجد ما ينتظرك.',
   aprRateHint:'ضع درجتك في كل بند — درجاتك وحدها تُحتسب.', aprReplyHint:'رُدّ على كل بند متظلَّم منه مرة واحدة: أبقِ الدرجة أو غيّرها، مع ردّ.',
-  aprViewHint:'كما أُرسل.', aprSelfMissed:'لم يُرسل الموظف الجزء الخاص به في الموعد — قيّمه بدونه.',
+  aprViewHint:'كما أُرسل.', aprHintBtn:'ما معنى هذا البند', aprSelfMissed:'لم يُرسل الموظف الجزء الخاص به في الموعد — قيّمه بدونه.',
   aprYourScore:'درجتك', aprHis:'الموظف', aprYours:'أنت', aprManager:'المدير', aprComment:'تعليق (اختياري)',
   aprCareer:'التطلّع الوظيفي', aprCareerPh:'اشرح اختيارك (اختياري)', aprStrengths:'نقاط القوة (اختياري)', aprWeak:'نقاط للتحسين (اختياري)',
   aprFinal:'تعليق ختامي (اختياري)', aprMgrFinal:'التعليق الختامي للمدير', aprNextGoals:'أهداف العام القادم', aprAch:'إنجازات مميزة',
@@ -442,7 +442,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v113';
+const PKM_BUILD = 'pk-mobile-v114';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
