@@ -442,7 +442,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v112';
+const PKM_BUILD = 'pk-mobile-v113';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
@@ -501,11 +501,12 @@ function leaveDaysIn(l,a,b){ return pkm().leaveDaysIn(l, a, b); }
  *   news?: Row<'announcements'>[], newsRead?: Set<string>, birthday?: boolean, myFeedback?: Row<'feedback'>[],
  *   inbox?: FnResult<'feedback_inbox'>, myActions?: Row<'manager_actions'>[], boardActions?: Row<'manager_actions'>[],
  *   mgrReqs?: { kind: string, r: any }[], cameBack?: boolean, msg?: { text: string, link: string | null } | null, firstSeq?: number, refreshing?: boolean, updateUrl?: string | null, missions?: Mission[],
- *   teamMissions?: Mission[], payUnlocked?: boolean, attCancelled?: FnResult<'cancelled_attendance'>, slipNow?: any }}
+ *   teamMissions?: Mission[], payUnlocked?: boolean, attCancelled?: FnResult<'cancelled_attendance'>, slipNow?: any, waitSignIn?: boolean }}
  *   me: the sign-in record — set at sign-in (which stops for a login without an employee code: emp_id is always there),
  *       and every screen that reads it opens only after that.
  *   r in teamReq / mgrReqs: one of several kinds of request (see kind); slips: payslip packages (my_payslips);
- *   slipNow: this month's payslip with its status (my_current_payslip, file 149) — read with the payslips, dropped when they lock. */
+ *   slipNow: this month's payslip with its status (my_current_payslip, file 149) — read with the payslips, dropped when they lock;
+ *   waitSignIn: opened without internet — Home shows the saved copy and the sign-in is renewed when the internet is back (session.ts, 7 Dec 2026). */
 const APP = { ready:false, me:/** @type {any} — set at sign-in */ (null), emp:null, status:null, statusAt:0, leaves:[], perms:[], reqs:[], slips:[], att:[], manager:null, view:'home' };
 /** @type {PhoneDb} — the database connection (typed: every table, column and database function is checked) */
 let sb = /** @type {any} — set at start-up, before anything reads from the database */ (null);
@@ -532,6 +533,7 @@ const lostCheck = r => pkm().lostCheck(r);
 let lostOnce = false;
 function sessionLost(...a){ return pkm().sessionLost(...a); }   // moved to React on 3 Nov 2026 (react/src/phone/session/session.ts — proven to do the same by session.golden.json); the old names forward to it
 function checkSession(){ return pkm().checkSession(); }
+function resumeSignIn(){ return pkm().resumeSignIn(); }   // 7 Dec 2026: opened offline — renew the sign-in (react/src/phone/session/session.ts)
 // the phone's own copy of the data — NO ID, bank or pay figures and no payslips (review fix) — cacheEmp / saveCache / useCache moved to React on 3 Nov 2026 (react/src/phone/data/load.ts — proven to ask the same questions and keep the same data by load.golden.json); the old names forward to it
 const cacheEmp = e => pkm().cacheEmp(e);
 function saveCache(){ return pkm().saveCache(); }
@@ -911,10 +913,12 @@ document.addEventListener('click', async ev => {
   if (act==='install' && installEvt) { installEvt.prompt(); installEvt = null; return; }
 });
 // the "no internet" strip is React (react/src/phone/shell): it follows navigator.onLine; this tells it to look again
-const net = () => { if (typeof PKM !== 'undefined') PKM.netChanged(); if (navigator.onLine && APP.ready) flushQueue().then(()=>{ if (APP.offline) loadAll().then(renderAll).catch(()=>{}); }); };
+const net = () => { if (typeof PKM !== 'undefined') PKM.netChanged(); if (navigator.onLine && APP.waitSignIn) { pkm().resumeSignIn(); return; }   // 7 Dec 2026: opened offline — renew the sign-in first (session.ts)
+  if (navigator.onLine && APP.ready) flushQueue().then(()=>{ if (APP.offline) loadAll().then(renderAll).catch(()=>{}); }); };
 window.addEventListener('online', net); window.addEventListener('offline', net);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && APP.payUnlocked){ APP.payUnlocked = false; APP.slips = []; APP.slipNow = null; if (APP.ready) renderPayslips(); } });
-document.addEventListener('visibilitychange', async () => { if (document.visibilityState==='visible' && APP.ready && navigator.onLine){ checkAppUpdate(); await flushQueue(); try { await loadStatus(); } catch(e){} renderHome(); try { await loadCoReqs(); renderCoReqs(); } catch(e){} afterStatus().catch(() => {}); } });
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState==='visible' && APP.waitSignIn && navigator.onLine) return pkm().resumeSignIn();
+  if (document.visibilityState==='visible' && APP.ready && navigator.onLine){ checkAppUpdate(); await flushQueue(); try { await loadStatus(); } catch(e){} renderHome(); try { await loadCoReqs(); renderCoReqs(); } catch(e){} afterStatus().catch(() => {}); } });
 setInterval(() => { if (APP.ready) checkAppUpdate(); }, 60 * 60 * 1000);
 setInterval(() => { if (APP.ready) tick(); }, 15000);
 setInterval(() => { if (APP.ready && queue().length && navigator.onLine) flushQueue(); }, 30000);
@@ -936,13 +940,17 @@ window.addEventListener('load', () => { if (!pkmReady()) { const b = $('react-ms
   }
   if (!window.supabase || !SUPABASE_KEY || SUPABASE_KEY.startsWith('PASTE')) return message(t('configMissing'));
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: timedFetch } });
-  try { sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') sessionLost(); }); } catch(e){}   // e.g. the renewal was refused
+  try { sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') sessionLost(); else if (ev === 'TOKEN_REFRESHED' && APP.waitSignIn) pkm().resumeSignIn(); }); } catch(e){}   // e.g. the renewal was refused / renewed by itself
   if (isIOS() && !isStandalone()) { show('scr-install'); return; }
   // 17 Nov 2026: a phone signed in before shows Home from its saved copy at once; the checks below then run behind it (React session.ts)
   try { pkm().quickStart(); } catch(e){}
+  // 7 Dec 2026: opened WITHOUT internet — Home from the saved copy at once (no 25 s wait for a sign-in server out of reach, never the sign-in
+  // screen); the sign-in is renewed and checked when the internet is back (session.ts offlineStart / resumeSignIn)
+  if (!navigator.onLine && pkm().noSignIn(null)) return;
   try {
-    const { data } = await sb.auth.getSession();
+    const { data, error } = await sb.auth.getSession();
     if (data && data.session) await afterLogin(data.session.user);
+    else if (pkm().noSignIn(error)) {}            // the sign-in server could not be reached: a saved sign-in is NOT a sign-out (session.ts)
     else { try { pkm().stopQuick(); } catch(e){} show('scr-login'); let lost = null; try { lost = sessionStorage.getItem('pk_lost'); sessionStorage.removeItem('pk_lost'); } catch(e){} if (lost) toast(t(lost === 'closed' ? 'signedOutClosed' : 'signedOutHere'), true); }
   } catch(e){ console.warn('Petrokima start-up:', e && e.message); const c = store.get('pk_cache', null); if (c && useCache(c.uid)) { show('scr-main'); APP.ready=true; renderAll(); } else show('scr-login'); }
 })();
