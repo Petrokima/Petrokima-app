@@ -8,8 +8,10 @@ on:
     branches: [main, 'test/**']      # test/… branches build a TEST app only (see the last step)
   workflow_dispatch:
 
+# review addendum C5 (10 Dec 2026): the build job only READS; the two small publishing jobs at the end get write rights, and they run
+# no npm / Gradle code
 permissions:
-  contents: write
+  contents: read
 
 # one build at a time: a second upload waits for the first build to finish (no clash when publishing the download page)
 concurrency:
@@ -18,7 +20,7 @@ concurrency:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # pinned (review addendum C8): a new "latest" never changes the build without us knowing
     # Two versions from the same files (24 Nov 2026): 'download' = the APK on the download page, exactly as before;
     # 'store' = the Google Play bundle (.aab): no background location, no self-update banner (Play rule). Same signing key.
     strategy:
@@ -29,6 +31,7 @@ jobs:
     steps:
       - name: Get the project files
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09   # v5.1.0 — pinned to the exact commit (supply-chain rule)
+        with: { persist-credentials: false }   # the build steps never need GitHub's key (this repository is public)
 
       - name: Arrange the files into their folders (in case they were uploaded without folders)
         run: |
@@ -101,10 +104,22 @@ jobs:
       - name: Copy the app into the Android project
         run: npx cap sync android
 
+      # review addendum C5 (10 Dec 2026): ONLY main uses the real release key. A test/… branch never sees it: its app is signed with a
+      # throwaway key made on this computer for this one build — Android refuses to install it OVER a staff member's real app (different
+      # signature), so a test app can never replace or update the real one, and the release key never meets test code.
       - name: Signing key
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_B64: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          IS_MAIN: ${{ github.ref == 'refs/heads/main' && '1' || '' }}
         run: |
+          if [ -z "$IS_MAIN" ]; then
+            pw=$(openssl rand -hex 24)
+            keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/petrokima-release.jks" -storepass "$pw" -keypass "$pw" -alias test \
+              -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Petrokima TEST build - not for staff" >/dev/null
+            { echo "KEYSTORE_PASSWORD=$pw"; echo "KEY_PASSWORD=$pw"; echo "KEY_ALIAS=test"; } >> "$GITHUB_ENV"
+            echo "::notice::TEST build: signed with a throwaway key (it cannot install over the real app)"
+            exit 0
+          fi
           if [ -z "$KEYSTORE_B64" ]; then echo "::error::The secret ANDROID_KEYSTORE_BASE64 is missing — see README step 3"; exit 1; fi
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/petrokima-release.jks"
 
@@ -112,9 +127,9 @@ jobs:
         working-directory: android
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/petrokima-release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || env.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_ALIAS || env.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_PASSWORD || env.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           TASK=assembleRelease; if [ "${{ matrix.variant }}" = "store" ]; then TASK=bundleRelease; fi
@@ -287,8 +302,26 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
           DOWNLOAD_DOMAIN: ${{ vars.DOWNLOAD_DOMAIN }}
 
-      - name: Publish the download page (GitHub Pages)
+      # the two publishing steps run in their own small jobs below (write rights, no npm / Gradle): this job only hands the files over
+      - name: Hand the download page to the publishing job
         if: matrix.variant == 'download' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2 — pinned
+        with: { name: download-site, path: site, retention-days: 1, if-no-files-found: error }
+      - name: Hand the TEST app to the publishing job
+        if: matrix.variant == 'download' && startsWith(github.ref, 'refs/heads/test/')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2 — pinned
+        with: { name: test-apk, path: Petrokima.apk, retention-days: 1, if-no-files-found: error }
+
+  pages:   # publishes the download page — write rights, runs no npm / Gradle code
+    needs: android
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0 — pinned
+        with: { name: download-site, path: site }
+      - name: Publish the download page (GitHub Pages)
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453   # v4.1.0 — pinned (review)
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -296,14 +329,23 @@ jobs:
           publish_branch: gh-pages
           force_orphan: true
 
-      - name: Publish a TEST version (test/… branches only — not on the download page, never offered to staff)
-        if: matrix.variant == 'download' && startsWith(github.ref, 'refs/heads/test/')
+  test-release:   # a TEST app as a GitHub pre-release (test/… branches only — never on the download page, never offered to staff)
+    needs: android
+    if: startsWith(github.ref, 'refs/heads/test/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0 — pinned
+        with: { name: test-apk }
+      - name: Publish a TEST version (signed with a throwaway key — it cannot install over the real app)
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65   # v2.6.2 — pinned (review)
         with:
           tag_name: test-1.0.${{ github.run_number }}
           name: TEST ONLY — Petrokima Android 1.0.${{ github.run_number }} (${{ github.ref_name }})
           body: |
-            TEST version for one phone only — not for staff. Built from branch ${{ github.ref_name }}.
+            TEST version for one phone only — not for staff. Built from branch ${{ github.ref_name }}. Signed with a throwaway key:
+            remove the real Petrokima app first (it cannot be installed over it), and put the real app back from Google Play afterwards.
             Direct link: https://github.com/${{ github.repository }}/releases/download/test-1.0.${{ github.run_number }}/Petrokima.apk
           files: Petrokima.apk
           prerelease: true

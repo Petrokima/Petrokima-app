@@ -67,8 +67,9 @@ jobs:
           KID: ${{ secrets.ASC_KEY_ID }}
           ISS: ${{ secrets.ASC_ISSUER_ID }}
           P8: ${{ secrets.ASC_KEY_P8 }}
+          REF: ${{ github.ref }}   # review addendum C8: a value from GitHub goes through a variable, never straight into the script
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ -n "$TEAM" ] && [ -n "$KID" ] && [ -n "$ISS" ] && [ -n "$P8" ]; then
+          if [ "$REF" = "refs/heads/main" ] && [ -n "$TEAM" ] && [ -n "$KID" ] && [ -n "$ISS" ] && [ -n "$P8" ]; then
             echo "signed=1" >> "$GITHUB_OUTPUT"; echo "::notice::TestFlight build (signed by Apple's cloud signing, uploaded to TestFlight)"
           else
             echo "signed=" >> "$GITHUB_OUTPUT"; echo "::notice::Test build only (simulator, not signed, nothing sent to Apple)"
