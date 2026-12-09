@@ -142,6 +142,7 @@ const T = {
   signedOutClosed:'You were signed out — this sign-in was closed (your login was switched off, or your password was changed on another device). Please sign in again, or contact HR.',
   waiting:'{n} check-in(s) saved on this phone, waiting for internet',waitingOne:'waiting to send',
   sentNow:'{n} saved check-in(s) sent ✓',notRecorded:'A saved check-in could not be recorded — see the details on the home screen',
+  queueNotSaved:'Your phone could not save this check-in (its storage is full or blocked) — keep the app open until it is sent, or tell HR',queueDamaged:'Some check-ins saved on this phone could not be read — please tell HR the time you checked in or out',serverKeepsFailing:'The server could not record this check-in for more than 2 hours — press Try again, or tell HR',
   failedItem:'Not recorded',discard:'Discard',discardQ:'Discard this saved check-in? HR will need to record it manually.',sendNow:'Send now',
   tooOld:'More than 72 hours old — HR must record it.',wrongOrder:'Earlier than a check-in already recorded — HR must review it.',
   offlineMode:'Offline — showing the last saved information',checkingNow:'Updating your attendance…',offlineSites:'No internet: choose a recent site or search the saved list',
@@ -253,6 +254,7 @@ const T = {
   signedOutClosed:'تم تسجيل خروجك — أُغلق تسجيل الدخول هذا (تم إيقاف حسابك أو تغيير كلمة المرور من جهاز آخر). يرجى تسجيل الدخول مرة أخرى أو التواصل مع الموارد البشرية.',
   waiting:'{n} تسجيل محفوظ على هذا الهاتف في انتظار الإنترنت',waitingOne:'في انتظار الإرسال',
   sentNow:'تم إرسال {n} تسجيل محفوظ ✓',notRecorded:'تعذّر تسجيل أحد التسجيلات المحفوظة — راجع التفاصيل في الشاشة الرئيسية',
+  queueNotSaved:'تعذّر على هاتفك حفظ هذا التسجيل (الذاكرة ممتلئة أو محجوبة) — اترك التطبيق مفتوحاً حتى يتم الإرسال، أو أبلغ الموارد البشرية',queueDamaged:'تعذّرت قراءة بعض التسجيلات المحفوظة على هذا الهاتف — من فضلك أبلغ الموارد البشرية بوقت الحضور أو الانصراف',serverKeepsFailing:'تعذّر على الخادم تسجيل هذا التسجيل لأكثر من ساعتين — اضغط إعادة المحاولة، أو أبلغ الموارد البشرية',
   failedItem:'لم يُسجَّل',discard:'حذف',discardQ:'حذف هذا التسجيل المحفوظ؟ ستحتاج الموارد البشرية إلى تسجيله يدوياً.',sendNow:'إرسال الآن',
   tooOld:'مضى عليه أكثر من ٧٢ ساعة — يجب أن تسجّله الموارد البشرية.',wrongOrder:'أقدم من تسجيل موجود بالفعل — يجب أن تراجعه الموارد البشرية.',
   offlineMode:'بدون إنترنت — يتم عرض آخر بيانات محفوظة',checkingNow:'جارٍ تحديث حضورك…',offlineSites:'لا يوجد إنترنت: اختر موقعاً حديثاً أو ابحث في القائمة المحفوظة',
@@ -445,7 +447,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v118';
+const PKM_BUILD = 'pk-mobile-v119';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
@@ -515,8 +517,10 @@ const APP = { ready:false, me:/** @type {any} — set at sign-in */ (null), emp:
 let sb = /** @type {any} — set at start-up, before anything reads from the database */ (null);
 let tempPass = '';
 // ── things kept on the phone so the app works without internet ──
-const store = { get:(k,d)=>{ try { const v=localStorage.getItem(k); return v?JSON.parse(v):d; } catch(e){ return d; } }, set:(k,v)=>{ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
+const store = { get:(k,d)=>{ try { const v=localStorage.getItem(k); return v?JSON.parse(v):d; } catch(e){ return d; } }, set:(k,v)=>{ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } },
+                raw:k=>{ try { return localStorage.getItem(k); } catch(e){ return null; } } };   // 9 Dec 2026: set says whether it was saved; raw = the text as stored (the saved check-ins are checked)
 const queue = () => pkm().queue();   // the check-in core moved to React on 3 Nov 2026 (react/src/phone/checkin/checkin.ts — proven to do the same by checkin.golden.json); the old names forward to it
+const saveQueue = q => pkm().saveQueue(q);   // 9 Dec 2026: keeps the other employees' saved ones, says whether the phone saved it
 const uid = () => pkm().uid();
 const isNetErr = e => pkm().isNetErr(e);
 // A server outage: no connection, no answer in time, or the server answers with an error page (5xx) — not a business rule refusing the check-in
@@ -891,7 +895,7 @@ document.addEventListener('click', async ev => {
   const hr1 = x.closest('[data-hra]'); if (hr1) return typeof PKM !== 'undefined' && PKM.openWindow('alert', { id: /** @type {string} */ (hr1.dataset.hra) });
   const tno = x.closest('[data-team-no]'); if (tno) return typeof PKM !== 'undefined' && PKM.openWindow('rejectAllowance', { id: /** @type {string} */ (tno.dataset.teamNo) });
   const dsc = x.closest('[data-discard]'); if (dsc) return discardSaved(dsc.dataset.discard);
-  const rty = x.closest('[data-retry]'); if (rty) { const cur = queue(); cur.forEach(e => { if (e.client_id === rty.dataset.retry) delete e._err; }); store.set('pk_queue', cur); renderHome(); return flushQueue(); }
+  const rty = x.closest('[data-retry]'); if (rty) { const cur = queue(); cur.forEach(e => { if (e.client_id === rty.dataset.retry) delete e._err; }); saveQueue(cur); renderHome(); return flushQueue(); }
   const mno = x.closest('[data-mis-no]'); if (mno) return typeof PKM !== 'undefined' && PKM.openWindow('rejectMission', { id: /** @type {string} */ (mno.dataset.misNo) });
   const a = x.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
