@@ -359,6 +359,7 @@ Object.assign(T.en, { aprMine:'My annual appraisal', aprDeadline:'Deadline', apr
   aprYourScore:'Your score', aprHis:'Employee', aprYours:'You', aprManager:'Manager', aprComment:'Comment (optional)',
   aprCareer:'Career outlook', aprCareerPh:'Explain your choice (optional)', aprStrengths:'Strengths (optional)', aprWeak:'Points to improve (optional)',
   aprFinal:'Final comment (optional)', aprMgrFinal:'Manager\'s final comment', aprNextGoals:'Goals for next year', aprAch:'Distinguishing achievements',
+  aprPrevGoals:'Last year\'s goals — % achieved and a comment', aprPrevGoalsFixed:'Last year\'s goals (from last year\'s appraisal) — % achieved and a comment', aprGoal:'Goal', aprGoalPct:'% achieved', aprGoalComment:'Comment on this goal (optional)', aprMgrGoals:'Last year\'s goals — the manager\'s view',
   aprExpected:'Overall rating you expect', aprSave:'Save draft', aprSend:'Send', aprYesSend:'Yes, send it',
   aprSureSend:'Once sent you cannot change your part. Press "Yes, send it" to confirm.', aprSureRate:'Once sent the employee sees your scores. Press "Yes, send it" to confirm.',
   aprAck:'I have seen it', aprYesAck:'Yes, I have seen it', aprSureAck:'This closes your appraisal — no appeal after it. Press again to confirm.',
@@ -389,6 +390,7 @@ Object.assign(T.ar, { aprMine:'تقييمي السنوي', aprDeadline:'آخر �
   aprYourScore:'درجتك', aprHis:'الموظف', aprYours:'أنت', aprManager:'المدير', aprComment:'تعليق (اختياري)',
   aprCareer:'التطلّع الوظيفي', aprCareerPh:'اشرح اختيارك (اختياري)', aprStrengths:'نقاط القوة (اختياري)', aprWeak:'نقاط للتحسين (اختياري)',
   aprFinal:'تعليق ختامي (اختياري)', aprMgrFinal:'التعليق الختامي للمدير', aprNextGoals:'أهداف العام القادم', aprAch:'إنجازات مميزة',
+  aprPrevGoals:'أهداف العام الماضي — نسبة الإنجاز وتعليق', aprPrevGoalsFixed:'أهداف العام الماضي (من تقييم العام الماضي) — نسبة الإنجاز وتعليق', aprGoal:'الهدف', aprGoalPct:'نسبة الإنجاز %', aprGoalComment:'تعليق على هذا الهدف (اختياري)', aprMgrGoals:'أهداف العام الماضي — رأي المدير',
   aprExpected:'التقدير العام المتوقع', aprSave:'حفظ مسودة', aprSend:'إرسال', aprYesSend:'نعم، أرسله',
   aprSureSend:'بعد الإرسال لا يمكنك تعديل الجزء الخاص بك. اضغط "نعم، أرسله" للتأكيد.', aprSureRate:'بعد الإرسال يرى الموظف درجاتك. اضغط "نعم، أرسله" للتأكيد.',
   aprAck:'اطّلعت عليه', aprYesAck:'نعم، اطّلعت عليه', aprSureAck:'هذا يُغلق تقييمك — ولا تظلّم بعده. اضغط مرة أخرى للتأكيد.',
@@ -447,7 +449,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v120';
+const PKM_BUILD = 'pk-mobile-v121';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
