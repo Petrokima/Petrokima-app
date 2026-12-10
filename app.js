@@ -138,6 +138,7 @@ const T = {
   locTimeout:'Your location could not be found. Move near a window or outside, wait a few seconds and try again.',tryAgain:'Try again',
   queued:'Saved on your phone ✓ — it will be sent automatically as soon as the connection works',sending:'Sending…',
   serverDown:'The server cannot be reached right now. Please try again in a few minutes.',
+  notRefreshed:'Some parts could not be refreshed — you see what was shown before. Pull down to try again.',
   signedOutHere:'You were signed out on this phone. Please sign in again.',
   signedOutClosed:'You were signed out — this sign-in was closed (your login was switched off, or your password was changed on another device). Please sign in again, or contact HR.',
   waiting:'{n} check-in(s) saved on this phone, waiting for internet',waitingOne:'waiting to send',
@@ -250,6 +251,7 @@ const T = {
   locTimeout:'تعذّر تحديد موقعك. اقترب من نافذة أو اخرج إلى مكان مفتوح، انتظر قليلاً ثم حاول مرة أخرى.',tryAgain:'حاول مرة أخرى',
   queued:'تم الحفظ على هاتفك ✓ — سيتم الإرسال تلقائياً فور عودة الاتصال',sending:'جارٍ الإرسال…',
   serverDown:'لا يمكن الوصول إلى الخادم الآن. يرجى المحاولة بعد دقائق.',
+  notRefreshed:'تعذّر تحديث بعض الأجزاء — يظهر لك ما كان معروضاً من قبل. اسحب الشاشة لأسفل للمحاولة مرة أخرى.',
   signedOutHere:'تم تسجيل خروجك على هذا الهاتف. يرجى تسجيل الدخول مرة أخرى.',
   signedOutClosed:'تم تسجيل خروجك — أُغلق تسجيل الدخول هذا (تم إيقاف حسابك أو تغيير كلمة المرور من جهاز آخر). يرجى تسجيل الدخول مرة أخرى أو التواصل مع الموارد البشرية.',
   waiting:'{n} تسجيل محفوظ على هذا الهاتف في انتظار الإنترنت',waitingOne:'في انتظار الإرسال',
@@ -449,7 +451,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v121';
+const PKM_BUILD = 'pk-mobile-v123';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
@@ -948,7 +950,10 @@ window.addEventListener('load', () => { if (!pkmReady()) { const b = $('react-ms
     return message(t('androidUseApp'), ANDROID_APP_PAGE);      // the download button, no Back
   }
   if (!window.supabase || !SUPABASE_KEY || SUPABASE_KEY.startsWith('PASTE')) return message(t('configMissing'));
-  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: timedFetch } });
+  // 10 Dec 2026 (review F2): inside the Android / iPhone app the sign-in is kept in the phone's safe (Keystore / Keychain), moved there from
+  // normal storage on the first start; the web app, or a safe that does not work, keeps normal storage (react session/secureStore.ts)
+  let authStore = null; if (NATIVE) { try { authStore = await pkm().secureStorage(SUPABASE_URL); } catch(e){ authStore = null; } }
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, authStore ? { global: { fetch: timedFetch }, auth: { storage: authStore } } : { global: { fetch: timedFetch } });
   try { sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') sessionLost(); else if (ev === 'TOKEN_REFRESHED' && APP.waitSignIn) pkm().resumeSignIn(); }); } catch(e){}   // e.g. the renewal was refused / renewed by itself
   if (isIOS() && !isStandalone()) { show('scr-install'); return; }
   // 17 Nov 2026: a phone signed in before shows Home from its saved copy at once; the checks below then run behind it (React session.ts)

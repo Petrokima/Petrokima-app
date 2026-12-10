@@ -190,6 +190,78 @@ public class LocationGuardPlugin: CAPPlugin, CAPBridgedPlugin {
        'could not add LocationGuard to AppDelegate.swift');
   fs.writeFileSync(adPath, a);
 }
+// ── SecureStore (10 Dec 2026, review F2): the sign-in kept in the iPhone's Keychain, "this device only" — it never goes into a backup that
+//    could be put on another phone and never moves to a new iPhone (one phone per employee). Same names and answers as the Android plugin.
+//    The Keychain keeps items after the app is deleted, so the first start after (re)installing clears what an earlier install left.
+a = fs.readFileSync(adPath, 'utf8');
+if (!a.includes('SecureStorePlugin')) {
+  a = a.replace('        bridge?.registerPluginInstance(LocationGuardPlugin())\n',
+                '        bridge?.registerPluginInstance(LocationGuardPlugin())\n        bridge?.registerPluginInstance(SecureStorePlugin())\n');
+  a = a.trimEnd() + `
+
+@objc(SecureStorePlugin)
+public class SecureStorePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "SecureStorePlugin"
+    public let jsName = "SecureStore"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "get", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise)
+    ]
+    private static let service = "com.petrokima.hr.secure"
+
+    override public func load() {
+        let d = UserDefaults.standard
+        if !d.bool(forKey: "pk_secure_installed") {
+            SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: SecureStorePlugin.service] as CFDictionary)
+            d.set(true, forKey: "pk_secure_installed")
+        }
+    }
+
+    private func keyOf(_ call: CAPPluginCall) -> String? {
+        guard let k = call.getString("key"), k.range(of: "^[A-Za-z0-9._-]{1,120}$", options: .regularExpression) != nil else { return nil }
+        return k
+    }
+
+    private func base(_ key: String) -> [String: Any] {
+        return [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: SecureStorePlugin.service, kSecAttrAccount as String: key]
+    }
+
+    @objc func get(_ call: CAPPluginCall) {
+        guard let k = keyOf(call) else { call.reject("bad key"); return }
+        var q = base(k)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: AnyObject?
+        let s = SecItemCopyMatching(q as CFDictionary, &out)
+        if s == errSecItemNotFound { call.resolve([:]); return }
+        guard s == errSecSuccess, let data = out as? Data, let v = String(data: data, encoding: .utf8) else { call.reject("safe not readable: \\(s)"); return }
+        call.resolve(["value": v])
+    }
+
+    @objc func set(_ call: CAPPluginCall) {
+        guard let k = keyOf(call), let v = call.getString("value"), let data = v.data(using: .utf8) else { call.reject("bad key or value"); return }
+        let attrs: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        var s = SecItemUpdate(base(k) as CFDictionary, attrs as CFDictionary)
+        if s == errSecItemNotFound {
+            var add = base(k)
+            for (n, x) in attrs { add[n] = x }
+            s = SecItemAdd(add as CFDictionary, nil)
+        }
+        if s == errSecSuccess { call.resolve() } else { call.reject("safe not writable: \\(s)") }
+    }
+
+    @objc func remove(_ call: CAPPluginCall) {
+        guard let k = keyOf(call) else { call.reject("bad key"); return }
+        let s = SecItemDelete(base(k) as CFDictionary)
+        if s == errSecSuccess || s == errSecItemNotFound { call.resolve() } else { call.reject("safe not writable: \\(s)") }
+    }
+}
+`;
+  must(a.includes('registerPluginInstance(SecureStorePlugin())') && a.includes('jsName = "SecureStore"') && a.includes('kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly'),
+       'could not add SecureStore to AppDelegate.swift');
+  fs.writeFileSync(adPath, a);
+}
 const sbPath = path.join(appDir, 'Base.lproj', 'Main.storyboard');
 let sb = fs.readFileSync(sbPath, 'utf8');
 if (!sb.includes('customClass="MainViewController"')) {
@@ -197,4 +269,4 @@ if (!sb.includes('customClass="MainViewController"')) {
   must(sb.includes('customClass="MainViewController" customModule="App" customModuleProvider="target"'), 'could not point Main.storyboard to MainViewController');
   fs.writeFileSync(sbPath, sb);
 }
-console.log('✔ iPhone project patched — location message, app name, export compliance, privacy manifest, push notifications, LocationGuard, iOS 16');
+console.log('✔ iPhone project patched — location message, app name, export compliance, privacy manifest, push notifications, LocationGuard, SecureStore, iOS 16');
