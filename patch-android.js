@@ -136,6 +136,7 @@ if (fs.existsSync(mainJava)) {
         registerPlugin(LocationGuardPlugin.class);
         registerPlugin(LeaveWatchPlugin.class);
         registerPlugin(StoreUpdatePlugin.class);
+        registerPlugin(SecureStorePlugin.class);
         super.onCreate(savedInstanceState);
         // Back button / back gesture: the app goes back one step (closes the open window, previous tab, Home).
         // Only when there is nothing left to go back to does the app move to the background (it is not closed).
@@ -150,12 +151,143 @@ if (fs.existsSync(mainJava)) {
         });
     }
 }`);
-    if (!a.includes('LocationGuardPlugin') || !a.includes('LeaveWatchPlugin') || !a.includes('StoreUpdatePlugin')) throw new Error('Could not register LocationGuard / LeaveWatch / StoreUpdate in MainActivity.java');
+    if (!a.includes('LocationGuardPlugin') || !a.includes('LeaveWatchPlugin') || !a.includes('StoreUpdatePlugin') || !a.includes('SecureStorePlugin')) throw new Error('Could not register LocationGuard / LeaveWatch / StoreUpdate / SecureStore in MainActivity.java');
     fs.writeFileSync(mainJava, a);
   }
 } else {
   throw new Error('MainActivity.java not found in ' + javaDir);
 }
+
+// ── SecureStore (10 Dec 2026, review F2): the sign-in kept in the phone's safe. SecureBox encrypts a value with an AES-256 key that lives
+//    only inside the Android Keystore (it cannot be read out, is not backed up and does not move to another phone); the encrypted text sits
+//    in the app's private settings. The app's JavaScript gives it to the sign-in library as its storage (react session/secureStore.ts).
+//    The leave-watch token (download build) is kept the same way.
+fs.writeFileSync(path.join(javaDir, 'SecureBox.java'), `package com.petrokima.hr;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+final class SecureBox {
+    static final String PREFS = "petrokima_secure";
+    private static final String ALIAS = "petrokima_secure_v1";
+
+    private SecureBox() {}
+
+    private static synchronized SecretKey key() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        KeyStore.Entry e = ks.getEntry(ALIAS, null);
+        if (e instanceof KeyStore.SecretKeyEntry) return ((KeyStore.SecretKeyEntry) e).getSecretKey();
+        KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        g.init(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setRandomizedEncryptionRequired(true)
+            .build());
+        return g.generateKey();
+    }
+
+    // the name is bound to the text (GCM extra data), so an encrypted value cannot be moved under another name
+    static String seal(String name, String plain) throws Exception {
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE, key());
+        c.updateAAD(name.getBytes(StandardCharsets.UTF_8));
+        byte[] iv = c.getIV();
+        byte[] ct = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+        byte[] out = new byte[1 + iv.length + ct.length];
+        out[0] = (byte) iv.length;
+        System.arraycopy(iv, 0, out, 1, iv.length);
+        System.arraycopy(ct, 0, out, 1 + iv.length, ct.length);
+        return Base64.encodeToString(out, Base64.NO_WRAP);
+    }
+
+    static String open(String name, String sealed) throws Exception {
+        byte[] in = Base64.decode(sealed, Base64.NO_WRAP);
+        int n = in[0] & 0xff;
+        if (n < 12 || in.length < 1 + n + 16) throw new IllegalArgumentException("damaged");
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, in, 1, n));
+        c.updateAAD(name.getBytes(StandardCharsets.UTF_8));
+        return new String(c.doFinal(in, 1 + n, in.length - 1 - n), StandardCharsets.UTF_8);
+    }
+
+    // written to disk before answering (commit), so a value the app was told is saved really is
+    static void put(Context ctx, String prefs, String name, String value) throws Exception {
+        if (!ctx.getSharedPreferences(prefs, Context.MODE_PRIVATE).edit().putString(name, seal(name, value)).commit()) throw new Exception("not written");
+    }
+
+    static String get(Context ctx, String prefs, String name) throws Exception {
+        String v = ctx.getSharedPreferences(prefs, Context.MODE_PRIVATE).getString(name, null);
+        return v == null ? null : open(name, v);
+    }
+
+    static void remove(Context ctx, String prefs, String name) {
+        ctx.getSharedPreferences(prefs, Context.MODE_PRIVATE).edit().remove(name).commit();
+    }
+}
+`);
+fs.writeFileSync(path.join(javaDir, 'SecureStorePlugin.java'), `package com.petrokima.hr;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+// get / set / remove one value in the phone's safe (same names and answers as the iPhone plugin). Only the app's own keys are allowed.
+@CapacitorPlugin(name = "SecureStore")
+public class SecureStorePlugin extends Plugin {
+    private static String keyOf(PluginCall call) {
+        String k = call.getString("key", "");
+        return k != null && k.matches("^[A-Za-z0-9._-]{1,120}$") ? k : null;
+    }
+
+    @PluginMethod
+    public void get(PluginCall call) {
+        String k = keyOf(call);
+        if (k == null) { call.reject("bad key"); return; }
+        try {
+            String v = SecureBox.get(getContext(), SecureBox.PREFS, k);
+            JSObject r = new JSObject();
+            if (v != null) r.put("value", v);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("safe not readable: " + e.getClass().getSimpleName());
+        }
+    }
+
+    @PluginMethod
+    public void set(PluginCall call) {
+        String k = keyOf(call);
+        String v = call.getString("value");
+        if (k == null || v == null) { call.reject("bad key or value"); return; }
+        try {
+            SecureBox.put(getContext(), SecureBox.PREFS, k, v);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("safe not writable: " + e.getClass().getSimpleName());
+        }
+    }
+
+    @PluginMethod
+    public void remove(PluginCall call) {
+        String k = keyOf(call);
+        if (k == null) { call.reject("bad key"); return; }
+        SecureBox.remove(getContext(), SecureBox.PREFS, k);
+        call.resolve();
+    }
+}
+`);
 
 // ── StoreUpdate (24 Nov 2026, best-practice step 9): the update prompt Google allows in a Play app. The store build asks Google
 //    Play itself (Play In-App Updates, com.google.android.play:app-update — Google's own library) whether a newer version is
@@ -314,6 +446,28 @@ console.log(`✔ Android project patched — location permission, version 1.0.${
     if (!/android:allowBackup="false"/.test(mf)) throw new Error('Could not turn off Android backup in AndroidManifest.xml');
     fs.writeFileSync(manifestPath, mf);
   }
+  // review addendum C8 (10 Dec 2026): Android 12+ ignores allowBackup for the phone-to-phone transfer (a new phone set up from the old one)
+  // unless the app lists what may be copied — nothing: the sign-in, the phone id and the saved copy must never move to another phone
+  // (there they would sign in as someone else's registered phone).
+  const xmlDir = path.join(app, 'src', 'main', 'res', 'xml');
+  fs.mkdirSync(xmlDir, { recursive: true });
+  const NONE = ['root', 'file', 'database', 'sharedpref', 'external'].map((d) => `        <exclude domain="${d}" path="." />`).join('\n');
+  fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<!-- written by scripts/patch-android.js: nothing of the app is backed up to the cloud or copied to a new phone -->
+<data-extraction-rules>
+    <cloud-backup>
+${NONE}
+    </cloud-backup>
+    <device-transfer>
+${NONE}
+    </device-transfer>
+</data-extraction-rules>
+`);
+  mf = fs.readFileSync(manifestPath, 'utf8');
+  if (!/android:dataExtractionRules=/.test(mf)) mf = mf.replace(/<application(\s)/, '<application android:dataExtractionRules="@xml/data_extraction_rules"$1');
+  if (!/android:fullBackupContent=/.test(mf)) mf = mf.replace(/<application(\s)/, '<application android:fullBackupContent="false"$1');
+  if (!/android:dataExtractionRules="@xml\/data_extraction_rules"/.test(mf) || !/android:fullBackupContent="false"/.test(mf)) throw new Error('Could not switch off backup / phone-to-phone transfer in AndroidManifest.xml');
+  fs.writeFileSync(manifestPath, mf);
   let gr = fs.readFileSync(gradlePath, 'utf8');
   if (!STORE && !gr.includes('androidx.work:work-runtime')) {
     gr = gr.replace(/\ndependencies \{/, '\ndependencies {\n    implementation "androidx.work:work-runtime:2.10.1"');
@@ -351,6 +505,14 @@ public class LeaveWatchPlugin extends Plugin {
         return ContextCompat.checkSelfPermission(c, p) == PackageManager.PERMISSION_GRANTED;
     }
 
+    // the watch token: encrypted (SecureBox); a plain one left by an older version is still read until the next start replaces it
+    static String token(Context c) {
+        SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String s = sp.getString("tokenSealed", null);
+        if (s != null) { try { return SecureBox.open("token", s); } catch (Exception e) { return ""; } }
+        return sp.getString("token", "");
+    }
+
     static void clear(Context c) {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply();
         try { WorkManager.getInstance(c).cancelUniqueWork(WORK); } catch (Exception e) { /* nothing to cancel */ }
@@ -362,10 +524,13 @@ public class LeaveWatchPlugin extends Plugin {
         String token = call.getString("token", "");
         if (token == null || token.isEmpty()) { call.reject("no token"); return; }
         SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        boolean samePeriod = token.equals(sp.getString("token", ""));
+        boolean samePeriod = token.equals(token(c));
+        String sealed;
+        try { sealed = SecureBox.seal("token", token); } catch (Exception x) { call.reject("safe not writable"); return; }
         SharedPreferences.Editor e = sp.edit();
         if (!samePeriod) { e.remove("reported"); e.remove("pendingAt"); e.remove("awayCount"); }
-        e.putString("token", token);
+        e.remove("token");                      // a token kept in plain text by an older version goes
+        e.putString("tokenSealed", sealed);     // review F2 (10 Dec 2026): encrypted with the Keystore key (SecureBox)
         e.putString("url", call.getString("url", ""));
         e.putString("key", call.getString("key", ""));
         e.putString("offices", call.getString("offices", "[]"));
@@ -394,7 +559,7 @@ public class LeaveWatchPlugin extends Plugin {
         r.put("background", hasBackground(c));
         r.put("notifications", Build.VERSION.SDK_INT < 33
             || ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
-        r.put("watching", !c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("token", "").isEmpty());
+        r.put("watching", !token(c).isEmpty());
         call.resolve(r);
     }
 
@@ -452,7 +617,7 @@ public class LeaveWatchWorker extends Worker {
         Context c = getApplicationContext();
         SharedPreferences sp = c.getSharedPreferences(LeaveWatchPlugin.PREFS, Context.MODE_PRIVATE);
         try {
-            String token = sp.getString("token", "");
+            String token = LeaveWatchPlugin.token(c);
             long now = System.currentTimeMillis();
             if (token.isEmpty() || now > sp.getLong("untilMs", 0L)) { LeaveWatchPlugin.clear(c); return Result.success(); }
             if (now < sp.getLong("fromMs", 0L) || sp.getBoolean("reported", false)) return Result.success();
