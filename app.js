@@ -61,6 +61,7 @@ const PK_ERR = (function(){
 const APK_REPO  = '';           // GitHub repository that publishes the Android app (owner/name)
 /** @type {string} */
 const APK_DOWNLOAD = '';        // your own download address for the Android app (set by the build) — empty = GitHub's link
+const PLAY_INTEGRITY_PROJECT = '765375091381';  // review F1 (10 Dec 2026): the Google Cloud project NUMBER linked in Play Console → Play Integrity — empty = no genuine-app check
 // Running inside the Android or iPhone app?
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 const PLATFORM = NATIVE ? window.Capacitor.getPlatform() : 'web';
@@ -451,7 +452,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v123';
+const PKM_BUILD = 'pk-mobile-v124';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);

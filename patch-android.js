@@ -137,6 +137,7 @@ if (fs.existsSync(mainJava)) {
         registerPlugin(LeaveWatchPlugin.class);
         registerPlugin(StoreUpdatePlugin.class);
         registerPlugin(SecureStorePlugin.class);
+        registerPlugin(IntegrityPlugin.class);
         super.onCreate(savedInstanceState);
         // Back button / back gesture: the app goes back one step (closes the open window, previous tab, Home).
         // Only when there is nothing left to go back to does the app move to the background (it is not closed).
@@ -151,7 +152,7 @@ if (fs.existsSync(mainJava)) {
         });
     }
 }`);
-    if (!a.includes('LocationGuardPlugin') || !a.includes('LeaveWatchPlugin') || !a.includes('StoreUpdatePlugin') || !a.includes('SecureStorePlugin')) throw new Error('Could not register LocationGuard / LeaveWatch / StoreUpdate / SecureStore in MainActivity.java');
+    if (!a.includes('LocationGuardPlugin') || !a.includes('LeaveWatchPlugin') || !a.includes('StoreUpdatePlugin') || !a.includes('SecureStorePlugin') || !a.includes('IntegrityPlugin')) throw new Error('Could not register LocationGuard / LeaveWatch / StoreUpdate / SecureStore / Integrity in MainActivity.java');
     fs.writeFileSync(mainJava, a);
   }
 } else {
@@ -386,6 +387,91 @@ public class StoreUpdatePlugin extends Plugin {
     private JSObject none() { JSObject r = new JSObject(); r.put("store", false); r.put("available", false); r.put("started", false); return r; }
     @PluginMethod public void info(PluginCall call) { call.resolve(none()); }
     @PluginMethod public void start(PluginCall call) { call.resolve(none()); }
+}
+`);
+}
+
+// ── Integrity (10 Dec 2026, review addendum F1 — FLAG FIRST): Google Play Integrity, "standard request". After a check-in reached the server
+//    the app asks Google for a one-time token bound to that tap (the request hash = sha256 of the tap's id) and adds it to
+//    integrity_checks; the server (function integrity-check) asks Google what it means. Store build only — the download-page APK is not a
+//    Play app (Google would only say so); it gets a stand-in that always refuses, so the app never asks there.
+const PLAY_INTEGRITY = 'com.google.android.play:integrity:1.6.0';
+if (STORE) {
+  let gu = fs.readFileSync(gradlePath, 'utf8');
+  if (!gu.includes(PLAY_INTEGRITY)) {
+    gu = gu.replace(/\ndependencies \{/, `\ndependencies {\n    implementation "${PLAY_INTEGRITY}"`);
+    if (!gu.includes(PLAY_INTEGRITY)) throw new Error('Could not add Play Integrity to build.gradle');
+    fs.writeFileSync(gradlePath, gu);
+  }
+  fs.writeFileSync(path.join(javaDir, 'IntegrityPlugin.java'), `package com.petrokima.hr;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.play.core.integrity.IntegrityManagerFactory;
+import com.google.android.play.core.integrity.StandardIntegrityException;
+import com.google.android.play.core.integrity.StandardIntegrityManager;
+import com.google.android.play.core.integrity.StandardIntegrityManager.PrepareIntegrityTokenRequest;
+import com.google.android.play.core.integrity.StandardIntegrityManager.StandardIntegrityTokenProvider;
+import com.google.android.play.core.integrity.StandardIntegrityManager.StandardIntegrityTokenRequest;
+import com.google.android.play.core.integrity.model.StandardIntegrityErrorCode;
+
+// STORE VERSION: token({project, hash}) → {token}. The token provider is prepared once and kept; when Google says it ran out it is
+// prepared again (once). Only a 64-letter hex hash and a positive Cloud project number are accepted.
+@CapacitorPlugin(name = "Integrity")
+public class IntegrityPlugin extends Plugin {
+    private StandardIntegrityTokenProvider provider;
+    private long providerFor = 0;
+
+    private static String code(Exception e) {
+        return e instanceof StandardIntegrityException ? String.valueOf(((StandardIntegrityException) e).getErrorCode()) : e.getClass().getSimpleName();
+    }
+
+    @PluginMethod
+    public void token(PluginCall call) {
+        String hash = call.getString("hash", "");
+        Long project = call.getLong("project");
+        if (hash == null || !hash.matches("^[0-9a-f]{64}$") || project == null || project <= 0) { call.reject("bad request"); return; }
+        ask(call, hash, project, true);
+    }
+
+    private void ask(PluginCall call, String hash, long project, boolean again) {
+        if (provider != null && providerFor == project) { request(call, hash, project, again); return; }
+        StandardIntegrityManager m = IntegrityManagerFactory.createStandard(getContext().getApplicationContext());
+        m.prepareIntegrityToken(PrepareIntegrityTokenRequest.builder().setCloudProjectNumber(project).build())
+            .addOnSuccessListener(p -> { provider = p; providerFor = project; request(call, hash, project, again); })
+            .addOnFailureListener(e -> call.reject("prepare " + code(e)));
+    }
+
+    private void request(PluginCall call, String hash, long project, boolean again) {
+        provider.request(StandardIntegrityTokenRequest.builder().setRequestHash(hash).build())
+            .addOnSuccessListener(r -> { JSObject o = new JSObject(); o.put("token", r.token()); call.resolve(o); })
+            .addOnFailureListener(e -> {
+                if (again && e instanceof StandardIntegrityException
+                        && ((StandardIntegrityException) e).getErrorCode() == StandardIntegrityErrorCode.INTEGRITY_TOKEN_PROVIDER_INVALID) {
+                    provider = null; ask(call, hash, project, false);      // the provider ran out: prepare a new one, once
+                } else call.reject("request " + code(e));
+            });
+    }
+}
+`);
+  console.log('✔ Store version — Google Play Integrity added (' + PLAY_INTEGRITY + ')');
+} else {
+  const gu = fs.readFileSync(gradlePath, 'utf8');
+  if (gu.includes('com.google.android.play:integrity')) throw new Error('Download version: the Play Integrity library must not be in the project');
+  fs.writeFileSync(path.join(javaDir, 'IntegrityPlugin.java'), `package com.petrokima.hr;
+
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+// DOWNLOAD-PAGE VERSION: not a Google Play app — no genuine-app check is ever asked here.
+@CapacitorPlugin(name = "Integrity")
+public class IntegrityPlugin extends Plugin {
+    @PluginMethod public void token(PluginCall call) { call.reject("not a Google Play app"); }
 }
 `);
 }
