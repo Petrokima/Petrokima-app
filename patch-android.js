@@ -314,6 +314,28 @@ console.log(`✔ Android project patched — location permission, version 1.0.${
     if (!/android:allowBackup="false"/.test(mf)) throw new Error('Could not turn off Android backup in AndroidManifest.xml');
     fs.writeFileSync(manifestPath, mf);
   }
+  // review addendum C8 (10 Dec 2026): Android 12+ ignores allowBackup for the phone-to-phone transfer (a new phone set up from the old one)
+  // unless the app lists what may be copied — nothing: the sign-in, the phone id and the saved copy must never move to another phone
+  // (there they would sign in as someone else's registered phone).
+  const xmlDir = path.join(app, 'src', 'main', 'res', 'xml');
+  fs.mkdirSync(xmlDir, { recursive: true });
+  const NONE = ['root', 'file', 'database', 'sharedpref', 'external'].map((d) => `        <exclude domain="${d}" path="." />`).join('\n');
+  fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<!-- written by scripts/patch-android.js: nothing of the app is backed up to the cloud or copied to a new phone -->
+<data-extraction-rules>
+    <cloud-backup>
+${NONE}
+    </cloud-backup>
+    <device-transfer>
+${NONE}
+    </device-transfer>
+</data-extraction-rules>
+`);
+  mf = fs.readFileSync(manifestPath, 'utf8');
+  if (!/android:dataExtractionRules=/.test(mf)) mf = mf.replace(/<application(\s)/, '<application android:dataExtractionRules="@xml/data_extraction_rules"$1');
+  if (!/android:fullBackupContent=/.test(mf)) mf = mf.replace(/<application(\s)/, '<application android:fullBackupContent="false"$1');
+  if (!/android:dataExtractionRules="@xml\/data_extraction_rules"/.test(mf) || !/android:fullBackupContent="false"/.test(mf)) throw new Error('Could not switch off backup / phone-to-phone transfer in AndroidManifest.xml');
+  fs.writeFileSync(manifestPath, mf);
   let gr = fs.readFileSync(gradlePath, 'utf8');
   if (!STORE && !gr.includes('androidx.work:work-runtime')) {
     gr = gr.replace(/\ndependencies \{/, '\ndependencies {\n    implementation "androidx.work:work-runtime:2.10.1"');
