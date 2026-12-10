@@ -452,7 +452,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v124';
+const PKM_BUILD = 'pk-mobile-v125';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
@@ -582,6 +582,9 @@ function loadTurnstile(){ return pkm().loadTurnstile(); }
 function captchaToken(boxId, lang){ return pkm().captchaToken(boxId, lang); }
 /** start the Cloudflare check while the person types (15 Nov 2026 — Sign in then uses that token at once) */
 function prepareSignInCheck(){ return pkm().prepareSignInCheck(); }
+/** the same early check for "Forgot your password?" and the payslip password (10 Dec 2026) */
+function prepareForgotCheck(){ return pkm().prepareForgotCheck(); }
+function preparePayCheck(){ return pkm().preparePayCheck(); }
 // The sign-in form is React (react/src/phone/signin); signing in and the security check are React too (react/src/phone/session/session.ts).
 /** Sign in: '' when signed in (signedIn() runs first — the form clears itself — then what follows: afterLogin), else the message
  *  (the code is already trimmed) @param {string} code @param {string} pass @param {() => void} signedIn @returns {Promise<string>} */
