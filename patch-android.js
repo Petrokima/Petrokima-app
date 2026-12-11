@@ -138,6 +138,7 @@ if (fs.existsSync(mainJava)) {
         registerPlugin(StoreUpdatePlugin.class);
         registerPlugin(SecureStorePlugin.class);
         registerPlugin(IntegrityPlugin.class);
+        registerPlugin(NetFetchPlugin.class);
         super.onCreate(savedInstanceState);
         // Back button / back gesture: the app goes back one step (closes the open window, previous tab, Home).
         // Only when there is nothing left to go back to does the app move to the background (it is not closed).
@@ -152,12 +153,138 @@ if (fs.existsSync(mainJava)) {
         });
     }
 }`);
-    if (!a.includes('LocationGuardPlugin') || !a.includes('LeaveWatchPlugin') || !a.includes('StoreUpdatePlugin') || !a.includes('SecureStorePlugin') || !a.includes('IntegrityPlugin')) throw new Error('Could not register LocationGuard / LeaveWatch / StoreUpdate / SecureStore / Integrity in MainActivity.java');
+    if (!a.includes('LocationGuardPlugin') || !a.includes('LeaveWatchPlugin') || !a.includes('StoreUpdatePlugin') || !a.includes('SecureStorePlugin') || !a.includes('IntegrityPlugin') || !a.includes('NetFetchPlugin')) throw new Error('Could not register LocationGuard / LeaveWatch / StoreUpdate / SecureStore / Integrity / NetFetch in MainActivity.java');
     fs.writeFileSync(mainJava, a);
   }
 } else {
   throw new Error('MainActivity.java not found in ' + javaDir);
 }
+
+// ── NetFetch (11 Dec 2026, Mohammed: "Faster Android requests"): the app's DATABASE requests sent by the phone itself, not by the browser
+//    inside the app — so no CORS "may I?" question (OPTIONS) goes before each one. Unlike Capacitor's own CapacitorHttp it hands the
+//    answer back UNCHANGED (status, headers, the body as text — CapacitorHttp re-reads JSON answers and can change or refuse them).
+//    Only https://<project>.supabase.co /rest/v1/ and /auth/v1/ (the JavaScript checks the exact address too — native requests are not
+//    bound by the page's security policy, so the plugin is its own fence). REFUSED = not sent (the app then uses the normal way);
+//    NETWORK = may have reached the server (the app never sends it again by itself); ABORTED = stopped by the app (time limit).
+//    Both builds (store + download). react/src/phone/net/nativeFetch.ts is the JavaScript side.
+fs.writeFileSync(path.join(javaDir, 'NetFetchPlugin.java'), `package com.petrokima.hr;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+@CapacitorPlugin(name = "NetFetch")
+public class NetFetchPlugin extends Plugin {
+    private static final int MAX_BYTES = 20 * 1024 * 1024;
+    private final ExecutorService pool = Executors.newCachedThreadPool();
+    private final Map<String, HttpURLConnection> open = new ConcurrentHashMap<>();
+    private final Map<String, Boolean> stopped = new ConcurrentHashMap<>();
+
+    static boolean allowed(URL u) {
+        String h = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
+        String p = u.getPath() == null ? "" : u.getPath();
+        return "https".equals(u.getProtocol()) && u.getPort() == -1 && h.matches("^[a-z0-9]{20}\\\\.supabase\\\\.co$")
+            && (p.startsWith("/rest/v1/") || p.startsWith("/auth/v1/")) && u.getUserInfo() == null;
+    }
+
+    @PluginMethod
+    public void fetch(PluginCall call) {
+        final String id = call.getString("id", "");
+        final String method = call.getString("method", "GET");
+        final String body = call.getString("body");
+        final int timeout = Math.max(1000, Math.min(call.getInt("timeout", 20000), 60000));
+        final JSObject headers = call.getObject("headers", new JSObject());
+        final URL url;
+        try { url = new URL(call.getString("url", "")); } catch (Exception e) { call.reject("bad address", "REFUSED"); return; }
+        if (id == null || !id.matches("^[A-Za-z0-9-]{1,64}$") || !allowed(url)) { call.reject("not allowed", "REFUSED"); return; }
+        if (method == null || !method.matches("^(GET|HEAD|POST|PATCH|PUT|DELETE)$")) { call.reject("method", "REFUSED"); return; }
+        pool.execute(() -> {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) url.openConnection();
+                c.setInstanceFollowRedirects(false);
+                c.setUseCaches(false);
+                c.setConnectTimeout(Math.min(timeout, 15000));
+                c.setReadTimeout(timeout);
+                c.setRequestMethod(method);
+                Iterator<String> keys = headers.keys();
+                while (keys.hasNext()) {
+                    String k = keys.next(); String v = headers.getString(k);
+                    if (k == null || v == null || !k.matches("^[A-Za-z0-9-]{1,64}$")) continue;
+                    String lk = k.toLowerCase(java.util.Locale.ROOT);
+                    if (lk.equals("host") || lk.equals("content-length") || lk.equals("connection") || lk.equals("accept-encoding")) continue;
+                    c.setRequestProperty(k, v);
+                }
+                open.put(id, c);
+                if (Boolean.TRUE.equals(stopped.remove(id))) throw new java.io.IOException("stopped");
+                if (body != null && !method.equals("GET") && !method.equals("HEAD")) {
+                    byte[] b = body.getBytes(StandardCharsets.UTF_8);
+                    c.setDoOutput(true);
+                    c.setFixedLengthStreamingMode(b.length);
+                    try (OutputStream os = c.getOutputStream()) { os.write(b); }
+                }
+                int status = c.getResponseCode();
+                InputStream in = status >= 400 ? c.getErrorStream() : (method.equals("HEAD") ? null : c.getInputStream());
+                String text = "";
+                if (in != null) {
+                    try (InputStream s = in) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        byte[] buf = new byte[16384]; int n, total = 0;
+                        while ((n = s.read(buf)) != -1) { total += n; if (total > MAX_BYTES) throw new java.io.IOException("answer too large"); out.write(buf, 0, n); }
+                        text = new String(out.toByteArray(), StandardCharsets.UTF_8);
+                    }
+                }
+                JSObject h = new JSObject();
+                for (Map.Entry<String, List<String>> e : c.getHeaderFields().entrySet()) {
+                    if (e.getKey() == null || e.getValue() == null) continue;
+                    h.put(e.getKey().toLowerCase(java.util.Locale.ROOT), android.text.TextUtils.join(", ", e.getValue()));
+                }
+                JSObject r = new JSObject();
+                r.put("status", status);
+                r.put("statusText", c.getResponseMessage() == null ? "" : c.getResponseMessage());
+                r.put("headers", h);
+                r.put("body", text);
+                call.resolve(r);
+            } catch (Exception e) {
+                boolean aborted = Boolean.TRUE.equals(stopped.remove(id)) || "stopped".equals(e.getMessage());
+                call.reject(aborted ? "aborted" : ("network: " + e.getClass().getSimpleName()), aborted ? "ABORTED" : "NETWORK");
+            } finally {
+                open.remove(id);
+                stopped.remove(id);
+                if (c != null) c.disconnect();
+            }
+        });
+    }
+
+    @PluginMethod
+    public void abort(PluginCall call) {
+        String id = call.getString("id", "");
+        if (id != null) {
+            stopped.put(id, Boolean.TRUE);
+            HttpURLConnection c = open.get(id);
+            if (c != null) pool.execute(c::disconnect);
+        }
+        call.resolve();
+    }
+
+    @Override
+    protected void handleOnDestroy() { pool.shutdownNow(); super.handleOnDestroy(); }
+}
+`);
 
 // ── SecureStore (10 Dec 2026, review F2): the sign-in kept in the phone's safe. SecureBox encrypts a value with an AES-256 key that lives
 //    only inside the Android Keystore (it cannot be read out, is not backed up and does not move to another phone); the encrypted text sits
