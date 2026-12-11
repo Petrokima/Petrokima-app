@@ -4,6 +4,9 @@
 //  CONFIGURATION — the only lines to fill in before publishing
 // ═════════════════════════════════════════════════════════
 const SUPABASE_URL = 'https://hckkrzghxxhauotyqlqr.supabase.co';
+// 11 Dec 2026: in the Android app the database requests go through the phone's own network layer (NetFetch plugin — no CORS question
+// before each request; react/src/phone/net/nativeFetch.ts). false = the normal way, as before.
+const NATIVE_HTTP = true;
 const SUPABASE_KEY = 'PASTE-YOUR-ANON-KEY-HERE';
 const LOGIN_DOMAIN = 'petrokima.local';
 const APP_BUILD = 0;            // set automatically by the Android / iPhone build — 0 on the web
@@ -452,7 +455,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 // app.js and react.js must come from the SAME release (review 3 Nov 2026): react.js says which one it is (PKM.build); a react.js of
 // another release (an old copy kept somewhere) is treated like a missing one — the plain "did not load" message, nothing half-started.
 // Always the same as VERSION in sw.js (checked by tests/check-files.js).
-const PKM_BUILD = 'pk-mobile-v125';
+const PKM_BUILD = 'pk-mobile-v126';
 const pkmReady = () => typeof PKM !== 'undefined' && PKM.build === PKM_BUILD;
 function pkm(){ if (!pkmReady()) throw new Error(t('appLoadFailed')); return /** @type {NonNullable<typeof PKM>} */ (PKM); }
 const num = v => pkm().num(v);
