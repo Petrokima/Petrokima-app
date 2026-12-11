@@ -2,7 +2,7 @@
 // - uses local copies of the Supabase, Capacitor and error-reporting libraries and of the fonts (works offline, no CDN)
 // - fills in the Supabase key, the build number and the repository from the build settings (in app.js — since 30 Oct 2026
 //   all the app's code is in app.js; the page itself holds no code)
-// Files may sit in web/, at the repository root (Petrokima-app keeps a flat layout) or in ../mobile (the source repository).
+// Files may sit in web/, at the repository root (hr-mobile-app (was Petrokima-app) keeps a flat layout) or in ../mobile (the source repository).
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), src = path.join(root, 'web'), out = path.join(root, 'www');
 const find = (...rel) => [src, root, path.join(root, '..', 'mobile')].map(d => path.join(d, ...rel)).find(f => fs.existsSync(f));
